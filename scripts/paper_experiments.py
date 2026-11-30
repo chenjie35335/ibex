@@ -15,6 +15,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools/ibex_sbfl_common/src'))
@@ -78,10 +79,13 @@ def cases(dataset, case=None):
 def command(point, repeat, args):
     run = args.output / point['name'] / f'repeat-{repeat}'
     target = ['--case', str(args.dataset / args.case)] if args.case else ['--all', str(args.dataset)]
+    temporary = (Path(tempfile.gettempdir()) / 'ibex-paper-work' /
+                 hashlib.sha256(str(args.output).encode()).hexdigest()[:12] /
+                 point['name'] / f'repeat-{repeat}')
     cmd = ['uv', 'run', '--project', str(ROOT / 'tools/ibex_sbfl_batch'), '--frozen',
            'ibex-sbfl-batch', 'generation', point['mode'], *target,
            '-w', str(ROOT), '-j', str(args.jobs), '-l', str(run / 'logs'),
-           '-t', str(run / 'work'), '--save-corpus', '--save-intermediate', *point['args']]
+           '-t', str(temporary), '--save-corpus', '--save-intermediate', *point['args']]
     return run, cmd
 
 
@@ -94,12 +98,18 @@ def run_suite(args):
                *Path(ROOT / 'dv/verilator/simple_system_sbfl').rglob('*.rs'),
                *args.dataset.glob('[0-9]*/*.sv.diff'),
                *args.dataset.glob('[0-9]*/bug_info.json')]
+    sources += [*Path(ROOT / 'scripts').glob('*.sh'),
+                *(p for p in Path(ROOT / 'docker/paper').glob('*')
+                  if p.is_file() and (p.name == 'Dockerfile' or p.suffix == '.sh'))]
     initial_input = ROOT / 'examples/sw/benchmarks/coremark/coremark.elf'
     if initial_input.is_file():
         sources.append(initial_input)
     source_hashes = {str(p.relative_to(ROOT)) if p.is_relative_to(ROOT) else str(p):
                      hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(sources)}
-    plan = dict(protocol=1, repeats=3, source_hashes=source_hashes,
+    runtime = dict(image_id=os.environ.get('IBEX_PAPER_IMAGE_ID', ''),
+                   verilator=subprocess.check_output(['verilator', '--version'], text=True).strip()
+                   if shutil.which('verilator') else '')
+    plan = dict(protocol=2, runtime=runtime, repeats=3, source_hashes=source_hashes,
                 dataset=str(args.dataset), cases=cases(args.dataset, args.case),
                 points=selected, jobs=args.jobs, cpus=args.cpus, case=args.case)
     fingerprint = hashlib.sha256(json.dumps(plan, sort_keys=True).encode()).hexdigest()

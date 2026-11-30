@@ -50,6 +50,14 @@ class ProtocolTests(unittest.TestCase):
             self.assertEqual(rows[0]['Top-10'], '0')
             self.assertEqual(rows[0]['complete'], '0')
 
+    def test_bug_workdir_is_outside_repository(self):
+        args = argparse.Namespace(output=paper.ROOT / 'logs/test',
+                                  dataset=paper.ROOT / 'verify_dataset', case='0', jobs=1)
+        _, cmd = paper.command(paper.variants()[0], 1, args)
+        temporary = Path(cmd[cmd.index('-t') + 1])
+        self.assertFalse(temporary.is_relative_to(paper.ROOT))
+        self.assertIn('ProFL', temporary.parts)
+
     def test_dataset_audit(self):
         from collections import Counter
         from paper_dataset import audit

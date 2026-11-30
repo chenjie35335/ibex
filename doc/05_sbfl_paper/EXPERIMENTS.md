@@ -2,39 +2,59 @@
 
 本文对应 `ASP_DAC27_csj.pdf` 的 Table II、RQ1、RQ2、RQ3。交付内容是可搬到服务器执行的脚本；不包含模拟或填造的实验结果。`tasks.md` 是本次任务依据，保留了用户对该文件的修改。
 
-## 在服务器运行
+## 在服务器运行（Docker）
 
-推荐使用一键入口：先激活服务器已有的 Spike/Verilator/Rust 环境，在仓库根目录执行：
+宿主机需要 Linux x86_64、可用的 Docker Engine、Bash 和 Python 3；不再要求宿主机安装 Verilator、Spike、Rust 或 uv。将完整仓库及已初始化的 SBFL 子模块复制到服务器，包含新增的 `docker/paper/` 和 scripts 文件。不要仅复制已提交的旧版本。
+
+在仓库根目录执行：
 
 ```bash
+# 首次自动构建镜像，再运行试跑、全部实验、汇总、绘图、案例导出
 bash scripts/run_paper_experiments.sh --cpus 4 --jobs 2
 ```
 
-它依次检查依赖、同步 Python 工具环境、在缺失时编译 CoreMark、执行 bug 0 的三次试跑、全量实验、严格汇总、绘图并导出案例。任一步失败立即停止，日志保存在 `logs/paper-driver/`，试跑保存在 `logs/paper-pilot/`，正式结果保存在 `logs/paper/`，案例在 `logs/paper-case/`。默认不传资源参数时采用至多 4 核、1 个并发 bug。可在 tmux 中运行以避免 SSH 断开。
-
-`--pilot-only` 只试跑；`--skip-pilot` 跳过试跑；`--plan-only` 只写计划，不需要 simulator、uv 或 ELF；`--output /data/results/paper` 指定输出位置。已有完整案例目录会保留，导出新案例时请使用新的输出位置或先移走旧案例。没有三次均 Top-10 的案例时导出 bug 0 供诊断，并不将其标为成功定位。中断后可重用同一命令，但未完成 repeat 目录仍需按下文说明先移走。
-
-从仓库根目录执行，沿用已经配置好的 simulator / Spike / Rust / Python 环境，先编译 `examples/sw/benchmarks/coremark/coremark.elf`。需要 `uv`、FuseSoC；绘图需要 matplotlib。源码及这些新脚本应一起复制。实验功能放在新增脚本中，SBFL Rust 子模块和原有 batch 工具的源码保持原样。
+建议先只试跑：
 
 ```bash
-# 只生成命令和带源码、数据集哈希的实验清单，不启动构建
-python3 scripts/paper_experiments.py plan --output logs/paper --cpus 4 --jobs 2
-# 正式实验：与 plan 使用相同参数，约 30 配置 × 3 次 × 126 bugs
-python3 scripts/paper_experiments.py run --output logs/paper --cpus 4 --jobs 2
-# 重新汇总，无须 simulator；缺失或失败返回非零并保留明细
-python3 scripts/paper_experiments.py aggregate --output logs/paper
-python3 scripts/plot_paper_experiments.py --results logs/paper
-# 自动选择一个三次均 Top-10 的 ProFL 案例，也可指定 --bug 0
-python3 scripts/export_paper_case.py --results logs/paper --output logs/paper-case
+bash scripts/run_paper_experiments.sh --cpus 4 --jobs 2 --pilot-only
+# 试跑成功后启动全部实验；已完成的试跑会复用
+bash scripts/run_paper_experiments.sh --cpus 4 --jobs 2
 ```
 
-建议先单独用 `--case 0 --group timing --output logs/paper-pilot` 执行 plan/run/aggregate，检查环境及中间数据。pilot 与全量输出隔离，绘图拒绝将 pilot 作为完整数据集。服务器不必与本机路径相同：脚本从自身位置解析仓库目录。不要将本机已生成的 plan 作为服务器运行清单；在服务器重新 plan。
+首次构建会从 Ubuntu、GitHub、PyPI 和 Rust 源下载依赖，之后复用镜像。构建阶段默认最多两个编译任务（单核机器为一个），用 `--build-jobs 1` 可进一步降低负载。`--cpus` 和 `--jobs` 控制实验容器，与镜像构建并行度分开。宿主机不必激活原先的实验环境。可在 tmux 中运行，避免 SSH 断开。
 
-默认仅使用可用 CPU 的四分之一，至多 4 核；`jobs` 默认 1，可显式设为 2。所有子进程继承 CPU affinity 上限；Cargo、Rayon、OpenMP、make 并行线程上限设为 1。实验配置及重复之间顺序执行，仅同一批次的 bug 可以并行。因此完整运行先完成 ProFL 和 ProFL-FTCR，再执行其他项，两种计时实验期间不会混入本脚本的其他实验。仓库级互斥锁阻止同时启动第二个实验入口；这不能约束共享服务器上其他用户的任务，宜选择空闲时段并保持两组资源设置一致。
+镜像由 [Dockerfile](../../docker/paper/Dockerfile) 定义：Ubuntu 22.04、**Verilator v5.038**（论文实现段落明确指定），Spike 使用 SBFL C++ 源码注明兼容的 `ibex-cosim-v0.3`，Rust 1.94.1，uv 0.9.13，cargo-make 0.37.24。RV32 GCC 使用仓库 `ci/vars.env` 的 lowRISC `20220210-1` 发行包。除 Verilator 和 Ubuntu 外，这些版本是本次容器的工程选择，不能声称论文指定了它们。[Verilator 官方版本](https://github.com/verilator/verilator/releases/tag/v5.038)与[安装说明](https://verilator.org/guide/latest/install.html)可供核对。镜像构建和实际实验启动都会检查 `verilator --version` 必须是 5.038。
 
-可用 `--group timing/baseline/ablation/window/alpha/strategy` 分批运行（各用独立输出目录）。`baseline` 只调度 P-Wit，`ablation` 只调度 MGBM/PTCS，ProFL 与 FTCR 统一放在 timing，避免重复运行参考组。要直接得到所有对比表与图，推荐默认 `all`。分批数据可保留各原始 TSV，按 method 合并三次明细与汇总后再绘图；不能把不同协议的同名方法混合。
+默认镜像名为 `ibex-paper:verilator-5.038`。默认输出：
 
-已完成批次用 `completed.json` 标识，再次同命令运行会跳过；源码、参数、数据集变化则拒绝复用。中途失败批次不会自动追加至旧日志，必须先将该 `repeat-N` 目录移出结果树，再重跑同一协议。这个机制避免一个重复实验混入多次尝试。结果目录保留精确命令、环境、源码哈希、git diff、run/build/simulator 日志、完整中间数据和 corpus。
+- `logs/paper-docker/`：正式结果、CPU 表格和图表；
+- `logs/paper-docker-pilot/`：bug 0 的三次试跑；
+- `logs/paper-docker-driver/`：实验流程日志；
+- `logs/paper-docker-case/`：实际案例和中间证据；
+- `logs/.paper-docker-cache/`：Cargo、uv、编译产物和临时工作目录。
+
+结果文件使用宿主机当前用户的 UID/GID 创建，不需要 sudo。容器用 CPU affinity 限制所有后代进程；不使用 privileged 或挂载 Docker socket。宿主机的原生 target 构建目录被独立的 Docker 构建缓存覆盖，不混用编译产物。临时 bug 工程位于容器仓库外的 `/experiment-cache/tmp/`，满足现有 batch 工具的路径要求。
+
+可选命令：
+
+```bash
+# 只构建/检查镜像，不启动定位
+bash scripts/run_paper_experiments.sh --build-only --build-jobs 2
+# 镜像已存在时重新构建
+bash scripts/run_paper_experiments.sh --rebuild-image --pilot-only
+# 指定宿主机结果位置
+bash scripts/run_paper_experiments.sh --cpus 4 --jobs 2 --output /data/results/paper
+# 在容器中只生成实验命令和清单，不运行定位（镜像缺失仍会先构建）
+bash scripts/run_paper_experiments.sh --plan-only
+```
+
+`--skip-pilot` 可跳过试跑。指定 `--output /data/results/paper` 时，试跑/驱动日志/案例分别保存在同级的 `paper-pilot`、`paper-driver`、`paper-case`。容器把该宿主机父目录映射为 `/paper-output`，所以运行日志中的结果路径可能以 `/paper-output/` 开头；文件实际保存在指定的宿主机目录。
+
+实验配置和重复之间顺序执行，仅同一批次的 bug 可以并行。完整运行先完成 ProFL 和 ProFL-FTCR，再执行其他项，两种计时实验期间不会混入本脚本的其他实验。仓库级互斥锁阻止同时运行第二组定位；共享机器上的其他任务不由该锁控制。
+
+已完成批次用 `completed.json` 标识，再次使用相同命令会跳过。中断或失败后，须将报错的未完成 `repeat-N` 目录移出结果树再重跑，避免一个重复混入多个尝试。源码、参数、输入 ELF、Verilator 版本和 Docker 镜像 ID 都参与协议校验；镜像或配置变化时请使用新的输出目录。Docker 模式默认使用新的 `paper-docker` 目录，不混用此前原生运行的结果。
+
+已有完整案例目录会保留；导出新案例时请先移走旧目录或使用新的输出位置。没有三次均 Top-10 的案例时导出 bug 0 供诊断，不将其标为成功定位。运行会自动完成 aggregate、绘图及导出；后处理脚本也可以读取回传的 TSV 和日志独立使用。
 
 ## 实验定义
 
@@ -78,10 +98,10 @@ CPU 主口径为 `gen_time + sbfl_time`，二者在 Rust 中通过 CLOCK_PROCESS
 
 ## 本机验证记录
 
-已用标准库测试三次交集、缺失重复、重复行拒绝和实验变体定义；全部 30 配置通过真实 batch CLI 的 dry-run（仅使用临时输入占位文件，不运行 simulator）。当前环境无 uv/FuseSoC/CoreMark ELF/matplotlib/pytest，因此没有声称完成真实定位或绘图渲染；SBFL 源码无需修改；服务器环境按任务假设准备。原测试集需在服务器执行：
+已用标准库测试三次交集、缺失重复、重复行拒绝和实验变体定义；全部 30 配置通过真实 batch CLI 的 dry-run（仅使用临时输入占位文件，不运行 simulator）。Docker 入口已通过模拟 daemon 的参数、路径、UID、CPU 和失败退出测试；30 种配置通过真实 batch CLI dry-run。按用户要求，本机不构建 Docker 镜像、不运行真实定位；镜像及 simulator 集成须在服务器通过 pilot 验证。SBFL 源码无需修改。协议及 Docker 入口测试可直接运行：
 
 ```bash
-python3 -m unittest discover -s scripts -p test_paper_experiments.py
+python3 -m unittest discover -s scripts -p 'test_paper*.py'
 uv run --project tools/ibex_sbfl_batch --all-groups --frozen pytest -q tools/ibex_sbfl_batch/tests tools/ibex_sbfl_common/tests
 ```
 

@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
-# Server entry point. Activate the existing simulator/Spike environment first.
+# One-command host entry point; execution is delegated to the Docker launcher.
 set -Eeuo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
+if [[ "${IBEX_PAPER_IN_DOCKER:-0}" != 1 ]]; then
+    exec bash "$ROOT/docker/paper/run.sh" "$@"
+fi
 CPUS="$(python3 -c 'import os; print(min(4, max(1, len(os.sched_getaffinity(0)) // 4)))')"
 JOBS=1
 OUTPUT="$ROOT/logs/paper"
@@ -17,7 +20,7 @@ Usage: bash scripts/run_paper_experiments.sh [options]
 
 Runs dependency checks, CoreMark build if missing, a bug-0 pilot, the full
 three-repeat suite, aggregation, plots, and a case export. Uses the activated
-server simulator/Spike environment. All paths are resolved from the repository.
+Docker simulator/Spike environment. All paths are resolved from the repository.
 
   --cpus N         Total CPU affinity limit (default: quarter of available, max 4)
   --jobs N         Concurrent bug cases (default: 1; must be <= cpus)
@@ -96,6 +99,15 @@ for tool in uv git make patch cargo verilator; do
         exit 1
     fi
 done
+VERILATOR_ACTUAL="$(verilator --version | awk '{print $2}')"
+if [[ "$VERILATOR_ACTUAL" != 5.038 ]]; then
+    echo "[ERROR] Paper requires Verilator 5.038; found $VERILATOR_ACTUAL"
+    exit 1
+fi
+verilator --version
+pkg-config --exists riscv-riscv riscv-disasm riscv-fdt
+cat /opt/paper-toolchain.txt
+
 echo '[PREPARE] Python batch environment'
 uv sync --project "$PROJECT" --frozen
 PYTHON=(uv run --project "$PROJECT" --frozen python)
@@ -105,12 +117,12 @@ if ((!PILOT_ONLY)); then
     # Resolve plotting dependencies before spending time on the experiments.
     uv run --project "$PROJECT" --frozen --with matplotlib python -c 'import matplotlib; print("matplotlib", matplotlib.__version__)'
 fi
-"${PYTHON[@]}" -m unittest discover -s scripts -p test_paper_experiments.py
+"${PYTHON[@]}" -m unittest discover -s scripts -p 'test_paper*.py'
 
 if [[ ! -s examples/sw/benchmarks/coremark/coremark.elf ]]; then
     echo '[PREPARE] Building CoreMark with one make job'
     command -v riscv32-unknown-elf-gcc >/dev/null
-    make -C examples/sw/benchmarks/coremark -j1
+    make -C examples/sw/benchmarks/coremark -j1 SUPPRESS_PCOUNT_DUMP=1
 fi
 if [[ ! -s examples/sw/benchmarks/coremark/coremark.elf ]]; then
     echo '[ERROR] CoreMark build did not produce coremark.elf'
