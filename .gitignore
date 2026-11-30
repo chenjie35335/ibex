@@ -31,3 +31,4 @@ Cargo.lock
 compile_commands.json
 
 logs/
+.paper-experiments.lock

@@ -1,0 +1,254 @@
+bug_id	module	pipeline_stage	instruction_type	template	removed	added	token_edits
+0	ibex_decoder	ID/EX	RV32I-Load（LB/LBU）	constant	          2'b00: data_type_o = 2'b10; // lb(u)	"          2'b00: data_type_o = 2'b00; // lb(u)
+"	"[[[""2'b10""], [""2'b00""]]]"
+1	ibex_id_stage	ID/EX	RV32I-Load/Store	operator	  assign lsu_req         = instr_executing ? data_req_allowed & lsu_req_dec  : 1'b0;	"  assign lsu_req         = instr_executing ? data_req_allowed | lsu_req_dec  : 1'b0;
+"	"[[[""&""], [""|""]]]"
+2	ibex_multdiv_fast	EX	RV32M-Div/Rem	identifier	        op_numerator_d  = div_sign_a ? alu_adder_i : op_a_i;	"        op_numerator_d  = div_sign_a ? alu_adder_i : op_b_i;
+"	"[[[""op_a_i""], [""op_b_i""]]]"
+3	ibex_load_store_unit	LSU/MEM	RV32I-Load/Store	identifier	  assign data_we_o     = lsu_we_i;	"  assign data_we_o     = lsu_req_i;
+"	"[[[""lsu_we_i""], [""lsu_req_i""]]]"
+4	ibex_wb_stage	WB	通用（寄存器写回类）	constant	    assign rf_wdata_wb_mux[0]    = rf_wdata_id_i;	"    assign rf_wdata_wb_mux[1]    = rf_wdata_id_i;
+"	"[[[""0""], [""1""]]]"
+5	ibex_id_stage	ID/EX	通用（流水线冒险）	operator	  assign stall_id = stall_ld_hz | stall_mem | stall_multdiv | stall_jump | stall_branch |	"  assign stall_id = stall_ld_hz & stall_mem | stall_multdiv | stall_jump | stall_branch |
+"	"[[[""|""], [""&""]]]"
+6	ibex_id_stage	ID/EX	通用（流水线冒险）	operator	  assign stall_id = stall_ld_hz | stall_mem | stall_multdiv | stall_jump | stall_branch |	"  assign stall_id = stall_ld_hz | stall_mem | stall_multdiv | stall_jump | stall_branch &
+"	"[[[""|""], [""&""]]]"
+7	ibex_multdiv_fast	EX	RV32M-Div/Rem	identifier	        md_state_d      = (div_counter_q == 5'd1) ? MD_LAST : MD_COMP;	"        md_state_d      = (div_counter_d  == 5'd1) ? MD_LAST : MD_COMP;
+"	"[[[""div_counter_q""], [""div_counter_d""]]]"
+8	ibex_if_stage	IF	RV32I-Control-flow	operator	  assign prefetch_branch = branch_req | nt_branch_mispredict_i;	"  assign prefetch_branch = branch_req & nt_branch_mispredict_i;
+"	"[[[""|""], [""&""]]]"
+9	ibex_multdiv_fast	EX	RV32M-Div/Rem	constant	        md_state_d      = (div_counter_q == 5'd1) ? MD_LAST : MD_COMP;	"        md_state_d      = (div_counter_q == 5'd0) ? MD_LAST : MD_COMP;
+"	"[[[""5'd1""], [""5'd0""]]]"
+11	ibex_fetch_fifo	IF	通用（含 RVC）	identifier	  assign pop_fifo = out_ready_i & out_valid_o & (~aligned_is_compressed | out_addr_o[1]);	"  assign pop_fifo = out_ready_i & in_valid_i  & (~aligned_is_compressed | out_addr_o[1]);
+"	"[[[""out_valid_o""], [""in_valid_i""]]]"
+12	ibex_core	退休/RVFI	通用（RVFI 观测）	operator	    assign rvfi_stage_valid_d[0] = rvfi_id_done & ~dummy_instr_id;	"    assign rvfi_stage_valid_d[0] = rvfi_id_done | ~dummy_instr_id;
+"	"[[[""&""], [""|""]]]"
+13	ibex_id_stage	ID/EX	通用（流水线冒险）	operator	  assign stall_id = stall_ld_hz | stall_mem | stall_multdiv | stall_jump | stall_branch |	"  assign stall_id = stall_ld_hz | stall_mem & stall_multdiv | stall_jump | stall_branch |
+"	"[[[""|""], [""&""]]]"
+14	ibex_prefetch_buffer	IF	RV32I-Control-flow	identifier	  assign fetch_addr_d = (branch_i ? addr_i : {fetch_addr_q[31:2], 2'b00}) +	"  assign fetch_addr_d = (branch_i ? addr_o  : {fetch_addr_q[31:2], 2'b00}) +
+"	"[[[""addr_i""], [""addr_o""]]]"
+15	ibex_ex_block	EX	RV32M-Mul/Div	constant	  assign imd_val_d_o[1] = multdiv_sel ? multdiv_imd_val_d[1] : {2'b0, alu_imd_val_d[1]};	"  assign imd_val_d_o[1] = multdiv_sel ? multdiv_imd_val_d[0] : {2'b0, alu_imd_val_d[1]};
+"	"[[[""1""], [""0""]]]"
+16	ibex_alu	EX	RV32I-ALU-Logical	identifier	  assign bwlogic_operand_b = bwlogic_op_b_negate ? operand_b_neg[32:1] : operand_b_i;	"  assign bwlogic_operand_b = bwlogic_op_b_negate ? operand_b_neg[32:1] : operand_a_i;
+"	"[[[""operand_b_i""], [""operand_a_i""]]]"
+17	ibex_fetch_fifo	IF	通用（全部指令）	operator	  assign entry_en[DEPTH-1]          = in_valid_i & lowest_free_entry[DEPTH-1];	"  assign entry_en[DEPTH-1]          = in_valid_i & lowest_free_entry[DEPTH+1];
+"	"[[[""-""], [""+""]]]"
+18	ibex_decoder	ID/EX	RV32I-Load（LB/LBU）	constant	          2'b00: data_type_o = 2'b10; // lb(u)	"          2'b00: data_type_o = 2'b01; // lb(u)
+"	"[[[""2'b10""], [""2'b01""]]]"
+19	ibex_prefetch_buffer	IF	通用（全部指令）	identifier	      assign rdata_outstanding_n[i] = (valid_req & instr_gnt_i) |	"      assign rdata_outstanding_n[i] = (valid_req_d  & instr_gnt_i) |
+"	"[[[""valid_req""], [""valid_req_d""]]]"
+20	ibex_multdiv_fast	EX	RV32M-Mul	constant	          accum     = {18'b0, imd_val_q_i[0][31:16]};	"          accum     = {18'b0, imd_val_q_i[1][31:16]};
+"	"[[[""0""], [""1""]]]"
+23	ibex_load_store_unit	LSU/MEM	RV32I-Load（LH/LHU）	identifier	      2'b01:       data_rdata_ext = rdata_h_ext;	"      2'b01:       data_rdata_ext = rdata_w_ext;
+"	"[[[""rdata_h_ext""], [""rdata_w_ext""]]]"
+24	ibex_core	退休/RVFI	通用（RVFI 观测）	constant	  assign rvfi_rd_wdata  = rvfi_stage_rd_wdata [RVFI_STAGES-1];	"  assign rvfi_rd_wdata  = rvfi_stage_rd_wdata [RVFI_STAGES-0];
+"	"[[[""1""], [""0""]]]"
+25	ibex_ex_block	EX	RV32M-Mul/Div	operator	    assign multdiv_sel = mult_sel_i | div_sel_i;	"    assign multdiv_sel = mult_sel_i & div_sel_i;
+"	"[[[""|""], [""&""]]]"
+26	ibex_multdiv_fast	EX	RV32M-Mul	constant	          sign_b    = 1'b0;	"          sign_b    = 1'b1;
+"	"[[[""1'b0""], [""1'b1""]]]"
+27	ibex_id_stage	ID/EX	RV32I-Branch	constant	    assign branch_taken = 1'b1;	"    assign branch_taken = 1'b0;
+"	"[[[""1'b1""], [""1'b0""]]]"
+28	ibex_decoder	ID/EX	RV32I-Store（SH）	constant	          2'b01:   data_type_o  = 2'b01; // sh	"          2'b01:   data_type_o  = 2'b00; // sh
+"	"[[[""2'b01""], [""2'b00""]]]"
+29	ibex_load_store_unit	LSU/MEM	RV32I-Load	operator	  assign load_err_o      = data_or_pmp_err & ~data_we_q & lsu_resp_valid_o;	"  assign load_err_o      = data_or_pmp_err | ~data_we_q & lsu_resp_valid_o;
+"	"[[[""&""], [""|""]]]"
+30	ibex_prefetch_buffer	IF	RV32I-Control-flow	identifier	  assign fetch_addr_d = (branch_i ? addr_i : {fetch_addr_q[31:2], 2'b00}) +	"  assign fetch_addr_d = (req_i  ? addr_i : {fetch_addr_q[31:2], 2'b00}) +
+"	"[[[""branch_i""], [""req_i""]]]"
+32	ibex_alu	EX	RV32I-ALU-Arithmetic/Compare	constant	  assign operand_b_neg = {operand_b_i,1'b0} ^ {33{1'b1}};	"  assign operand_b_neg = {operand_b_i,1'b0} ^ {33{1'b0}};
+"	"[[[""1'b1""], [""1'b0""]]]"
+33	ibex_if_stage	IF	通用（复位后首条指令）	constant	      PC_BOOT: fetch_addr_n = { boot_addr_i[31:8], 8'h80 };	"      PC_BOOT: fetch_addr_n = { boot_addr_i[31:8], 8'h1E };
+"	"[[[""8'h80""], [""8'h1E""]]]"
+35	ibex_decoder	ID/EX	RV32I-ALU-Immediate	constant	        rf_we            = 1'b1;	"        rf_we            = 1'b0;
+"	"[[[""1'b1""], [""1'b0""]]]"
+36	ibex_prefetch_buffer	IF	通用（全部指令）	expression_or_manual	      assign rdata_outstanding_n[i] = (valid_req & instr_gnt_i) |	"      assign rdata_outstanding_n[i] = (valid_req & instr_err_i & instr_gnt_i) |
+"	"[[[], [""instr_err_i"", ""&""]]]"
+37	ibex_prefetch_buffer	IF	通用（全部指令）	operator	      assign rdata_outstanding_n[i] = (valid_req & instr_gnt_i) |	"      assign rdata_outstanding_n[i] = (valid_req & instr_gnt_i) &
+"	"[[[""|""], [""&""]]]"
+39	ibex_multdiv_fast	EX	RV32M-Div/Rem	constant	  assign multdiv_result_o = div_sel_i ? imd_val_q_i[0][31:0] : mac_res_d[31:0];	"  assign multdiv_result_o = div_sel_i ? imd_val_q_i[1][31:0] : mac_res_d[31:0];
+"	"[[[""0""], [""1""]]]"
+40	ibex_id_stage	ID/EX	RV32M-Mul/Div	constant	                rf_we_raw     = 1'b0;	"                rf_we_raw     = 1'b1;
+"	"[[[""1'b0""], [""1'b1""]]]"
+41	ibex_load_store_unit	LSU/MEM	RV32I-Load	identifier	  assign lsu_rdata_o = data_rdata_ext;	"  assign lsu_rdata_o = data_rdata_i;
+"	"[[[""data_rdata_ext""], [""data_rdata_i""]]]"
+42	ibex_load_store_unit	LSU/MEM	RV32I-Store（SB）	constant	          2'b10:   data_be = 4'b0100;	"          2'b10:   data_be = 4'b0011;
+"	"[[[""4'b0100""], [""4'b0011""]]]"
+44	ibex_id_stage	ID/EX	RV32M-Mul/Div	operator	  assign multdiv_en_dec   = mult_en_dec | div_en_dec;	"  assign multdiv_en_dec   = mult_en_dec & div_en_dec;
+"	"[[[""|""], [""&""]]]"
+46	ibex_decoder	ID/EX	RV32M-Div/Rem	operator	              illegal_insn          = (RV32M == RV32MNone) ? 1'b1 : 1'b0;	"              illegal_insn          = (RV32M != RV32MNone) ? 1'b1 : 1'b0;
+"	"[[[""==""], [""!=""]]]"
+47	ibex_alu	EX	RV32I-ALU-Logical（OR）	identifier	      bwlogic_or:  bwlogic_result = bwlogic_or_result;	"      bwlogic_and:  bwlogic_result = bwlogic_or_result;
+"	"[[[""bwlogic_or""], [""bwlogic_and""]]]"
+48	ibex_compressed_decoder	ID/EX	RVC（C.ADD）	constant	                instr_o = {7'b0, instr_i[6:2], instr_i[11:7], 3'b0, instr_i[11:7], {OPCODE_OP}};	"                instr_o = {7'b0, instr_i[6:2], instr_i[11:7], 3'b1, instr_i[11:7], {OPCODE_OP}};
+"	"[[[""3'b0""], [""3'b1""]]]"
+49	ibex_ex_block	EX	RV32M-Mul/Div	constant	  assign imd_val_d_o[0] = multdiv_sel ? multdiv_imd_val_d[0] : {2'b0, alu_imd_val_d[0]};	"  assign imd_val_d_o[0] = multdiv_sel ? multdiv_imd_val_d[1] : {2'b0, alu_imd_val_d[0]};
+"	"[[[""0""], [""1""]]]"
+50	ibex_alu	EX	RV32I-ALU-Compare/Branch	constant	      is_greater_equal = (adder_result[31] == 1'b0);	"      is_greater_equal = (adder_result[18] == 1'b0);
+"	"[[[""31""], [""18""]]]"
+51	ibex_fetch_fifo	IF	通用（含 RVC）	expression_or_manual		"                            {29'd0,~out_addr_o,out_addr_o}[31:1] +
+                            // Increment address by 4 or 2
+"	"[[[], [""{"", ""29'd0"", "","", ""~"", ""out_addr_o"", "","", ""out_addr_o"", ""}"", ""["", ""31"", "":"", ""1"", ""]"", ""+"", ""/"", ""/"", ""Increment"", ""address"", ""by"", ""4"", ""or"", ""2""]]]"
+54	ibex_decoder	ID/EX	RV32I-Branch	constant	        branch_in_dec_o       = 1'b1;	"        branch_in_dec_o       = 1'b0;
+"	"[[[""1'b1""], [""1'b0""]]]"
+56	ibex_controller	ID/EX	通用（流水线冒险）	operator	  assign id_in_ready_o = ~stall & ~halt_if & ~retain_id;	"  assign id_in_ready_o = ~stall & ~halt_if | ~retain_id;
+"	"[[[""&""], [""|""]]]"
+57	ibex_controller	ID/EX	通用（取指异常）	operator	  assign instr_fetch_err = instr_fetch_err_i & instr_valid_i;	"  assign instr_fetch_err = instr_fetch_err_i | instr_valid_i;
+"	"[[[""&""], [""|""]]]"
+58	ibex_id_stage	ID/EX	通用（流水线冒险）	identifier	  assign stall_id = stall_ld_hz | stall_mem | stall_multdiv | stall_jump | stall_branch |	"  assign stall_id = stall_ld_hz | stall_mem | stall_ld_hz  | stall_jump | stall_branch |
+"	"[[[""stall_multdiv""], [""stall_ld_hz""]]]"
+59	ibex_multdiv_fast	EX	RV32M-Div/Rem	constant	        op_remainder_d   = { 33'h0, op_numerator_q[31]};	"        op_remainder_d   = { 33'h0, op_numerator_q[7]};
+"	"[[[""31""], [""7""]]]"
+60	ibex_if_stage	IF	通用（取指异常）	constant	    assign instr_intg_err            = 1'b0;	"    assign instr_intg_err            = 1'b1;
+"	"[[[""1'b0""], [""1'b1""]]]"
+61	ibex_fetch_fifo	IF	通用（含 RVC）	expression_or_manual	  assign pop_fifo = out_ready_i & out_valid_o & (~aligned_is_compressed | out_addr_o[1]);	"  assign pop_fifo = out_ready_i & in_valid_i & (~aligned_is_compressed | out_addr_o[1]) & (~aligned_is_compressed | out_addr_o[1]);
+"	"[[[""out_valid_o""], [""in_valid_i"", ""&"", ""("", ""~"", ""aligned_is_compressed"", ""|"", ""out_addr_o"", ""["", ""1"", ""]"", "")""]]]"
+62	ibex_ex_block	EX	RV32M-Mul/Div	constant	  assign imd_val_d_o[1] = multdiv_sel ? multdiv_imd_val_d[1] : {2'b0, alu_imd_val_d[1]};	"  assign imd_val_d_o[0] = multdiv_sel ? multdiv_imd_val_d[1] : {2'b0, alu_imd_val_d[1]};
+"	"[[[""1""], [""0""]]]"
+64	ibex_alu	EX	RV32I-ALU-Shift	operator	      shift_result_rev[i] = shift_result[31-i];	"      shift_result_rev[i] = shift_result[31+i];
+"	"[[[""-""], [""+""]]]"
+65	ibex_decoder	ID/EX	RV32I-Store	constant	        data_we_o          = 1'b1;	"        data_we_o          = 1'b0;
+"	"[[[""1'b1""], [""1'b0""]]]"
+67	ibex_core	WB	通用（寄存器写回类）	identifier	    assign rf_wdata_wb_ecc_o       = rf_wdata_wb;	"    assign rf_wdata_wb_ecc_o       = rf_rdata_b;
+"	"[[[""rf_wdata_wb""], [""rf_rdata_b""]]]"
+68	ibex_multdiv_fast	EX	RV32M-Mul	constant	          sign_a    = 1'b0;	"          sign_a    = 1'b1;
+"	"[[[""1'b0""], [""1'b1""]]]"
+69	ibex_decoder	ID/EX	RV32I-System/CSR	constant	    csr_illegal           = 1'b0;	"    csr_illegal           = 1'b1;
+"	"[[[""1'b0""], [""1'b1""]]]"
+70	ibex_fetch_fifo	IF	通用（含 RVC）	operator	  assign pop_fifo = out_ready_i & out_valid_o & (~aligned_is_compressed | out_addr_o[1]);	"  assign pop_fifo = out_ready_i & out_valid_o | (~aligned_is_compressed | out_addr_o[1]);
+"	"[[[""&""], [""|""]]]"
+71	ibex_multdiv_fast	EX	RV32M-Div/Rem	constant	    div_valid        = 1'b0;	"    div_valid        = 1'b1;
+"	"[[[""1'b0""], [""1'b1""]]]"
+72	ibex_decoder	ID/EX	RV32I-Jump（JAL）	constant	  assign imm_j_type_o = { {12{instr[31]}}, instr[19:12], instr[20], instr[30:21], 1'b0 };	"  assign imm_j_type_o = { {12{instr[31]}}, instr[19:12], instr[2], instr[30:21], 1'b0 };
+"	"[[[""20""], [""2""]]]"
+73	ibex_fetch_fifo	IF	RVC	constant	  assign addr_incr_two = instr_addr_q[1] ? unaligned_is_compressed :	"  assign addr_incr_two = instr_addr_q[0] ? unaligned_is_compressed :
+"	"[[[""1""], [""0""]]]"
+75	ibex_controller	ID/EX	RV32I-System/Exception	operator	  assign exc_req_d = (ecall_insn | ebrk_insn | illegal_insn_d | instr_fetch_err) &	"  assign exc_req_d = (ecall_insn | ebrk_insn | illegal_insn_d | instr_fetch_err) |
+"	"[[[""&""], [""|""]]]"
+76	ibex_fetch_fifo	IF	通用（全部指令）	identifier	  assign rdata_d [DEPTH-1]          = in_rdata_i;	"  assign rdata_d [DEPTH-1]          = in_addr_i;
+"	"[[[""in_rdata_i""], [""in_addr_i""]]]"
+77	ibex_controller	ID/EX	通用（流水线冒险）	operator	  assign stall = stall_id_i | stall_wb_i;	"  assign stall = stall_id_i & stall_wb_i;
+"	"[[[""|""], [""&""]]]"
+80	ibex_core	退休/RVFI	通用（RVFI 观测）	constant	  assign rvfi_rd_addr   = rvfi_stage_rd_addr  [RVFI_STAGES-1];	"  assign rvfi_rd_addr   = rvfi_stage_rd_addr  [RVFI_STAGES-0];
+"	"[[[""1""], [""0""]]]"
+81	ibex_fetch_fifo	IF	通用（全部指令）	operator	  assign valid_pushed     [DEPTH-1] = valid_q[DEPTH-1] | (in_valid_i & lowest_free_entry[DEPTH-1]);	"  assign valid_pushed     [DEPTH-1] = valid_q[DEPTH+1] | (in_valid_i & lowest_free_entry[DEPTH-1]);
+"	"[[[""-""], [""+""]]]"
+82	ibex_controller	ID/EX	RV32I-Branch/Jump	constant	          pc_set_o       = BranchPredictor ? ~instr_bp_taken_i : 1'b1;	"          pc_set_o       = BranchPredictor ? ~instr_bp_taken_i : 1'b0;
+"	"[[[""1'b1""], [""1'b0""]]]"
+84	ibex_multdiv_fast	EX	RV32M-Mul	expression_or_manual	  assign multdiv_result_o = div_sel_i ? imd_val_q_i[0][31:0] : mac_res_d[31:0];	"  assign multdiv_result_o = div_sel_i ? imd_val_q_i[0][31:0] : mac_res[31:0][31:0];
+"	"[[[""mac_res_d""], [""mac_res"", ""["", ""31"", "":"", ""0"", ""]""]]]"
+85	ibex_alu	EX	RV32I-ALU-Compare/Branch	operator	      is_greater_equal = (adder_result[31] == 1'b0);	"      is_greater_equal = (adder_result[31] != 1'b0);
+"	"[[[""==""], [""!=""]]]"
+88	ibex_controller	ID/EX	RV32I-System（EBREAK）	operator	  assign ebrk_insn       = ebrk_insn_i       & instr_valid_i;	"  assign ebrk_insn       = ebrk_insn_i       | instr_valid_i;
+"	"[[[""&""], [""|""]]]"
+89	ibex_decoder	ID/EX	RV32I-ALU-Shift（SRAI）	constant	                5'b0_1000: illegal_insn = (instr[26:25] == 2'b00) ? 1'b0 : 1'b1;       // srai	"                5'b0_1000: illegal_insn = (instr[26:25] == 2'b00) ? 1'b1 : 1'b1;       // srai
+"	"[[[""1'b0""], [""1'b1""]]]"
+91	ibex_alu	EX	RV32I-ALU-Logical（AND）	operator	  assign bwlogic_and = (operator_i == ALU_AND) | (operator_i == ALU_ANDN);	"  assign bwlogic_and = (operator_i == ALU_AND) & (operator_i == ALU_ANDN);
+"	"[[[""|""], [""&""]]]"
+94	ibex_fetch_fifo	IF	RVC	constant	  assign rdata_unaligned = valid_q[1] ? {rdata_q[1][15:0], rdata[31:16]} :	"  assign rdata_unaligned = valid_q[0] ? {rdata_q[1][15:0], rdata[31:16]} :
+"	"[[[""1""], [""0""]]]"
+95	ibex_load_store_unit	LSU/MEM	RV32I-Load（LB/LBU）	identifier	      2'b10,2'b11: data_rdata_ext = rdata_b_ext;	"      2'b10,2'b11: data_rdata_ext = rdata_w_ext;
+"	"[[[""rdata_b_ext""], [""rdata_w_ext""]]]"
+96	ibex_decoder	ID/EX	RV32M-Div/Rem	identifier	  assign div_en_o  = illegal_insn ? 1'b0 : div_sel_o;	"  assign div_en_o  = illegal_insn ? 1'b0 : div_en_o;
+"	"[[[""div_sel_o""], [""div_en_o""]]]"
+97	ibex_prefetch_buffer	IF	通用（全部指令）	operator	  assign fifo_ready = ~&(fifo_busy | rdata_outstanding_rev);	"  assign fifo_ready = ~&(fifo_busy & rdata_outstanding_rev);
+"	"[[[""|""], [""&""]]]"
+98	ibex_if_stage	IF	通用（全部指令）	operator	  assign instr_new_id_d   = if_instr_valid & id_in_ready_i & ~pc_set_i;	"  assign instr_new_id_d   = if_instr_valid | id_in_ready_i & ~pc_set_i;
+"	"[[[""&""], [""|""]]]"
+100	ibex_if_stage	IF	通用（含 RVC）	operator	    assign fetch_ready = id_in_ready_i & ~stall_dummy_instr &	"    assign fetch_ready = id_in_ready_i | ~stall_dummy_instr &
+"	"[[[""&""], [""|""]]]"
+101	ibex_prefetch_buffer	IF	通用（顺序取指）	operator	  assign fetch_addr_d = (branch_i ? addr_i : {fetch_addr_q[31:2], 2'b00}) +	"  assign fetch_addr_d = (branch_i ? addr_i : {fetch_addr_q[31:2], 2'b00}) -
+"	"[[[""+""], [""-""]]]"
+103	ibex_id_stage	ID/EX	RV32M-Mul/Div	identifier	            rf_we_raw       = rf_we_dec & ex_valid_i;	"            rf_we_raw       = rf_we_id_o  & ex_valid_i;
+"	"[[[""rf_we_dec""], [""rf_we_id_o""]]]"
+107	ibex_decoder	ID/EX	通用（全部指令）	constant	    illegal_insn          = 1'b0;	"    illegal_insn          = 1'b1;
+"	"[[[""1'b0""], [""1'b1""]]]"
+110	ibex_compressed_decoder	ID/EX	RVC（C.J/C.JAL）	constant	            instr_o = {instr_i[12], instr_i[8], instr_i[10:9], instr_i[6],	"            instr_o = {instr_i[12], instr_i[8], instr_i[10:9], instr_i[5],
+"	"[[[""6""], [""5""]]]"
+111	ibex_alu	EX	通用（ALU/地址/控制流）	operator	  assign adder_result_ext_o = $unsigned(adder_in_a) + $unsigned(adder_in_b);	"  assign adder_result_ext_o = $unsigned(adder_in_a) - $unsigned(adder_in_b);
+"	"[[[""+""], [""-""]]]"
+112	ibex_fetch_fifo	IF	通用（全部指令）	operator	  assign valid_d [DEPTH-1]          = valid_popped[DEPTH-1] & ~clear_i;	"  assign valid_d [DEPTH-1]          = valid_popped[DEPTH+1] & ~clear_i;
+"	"[[[""-""], [""+""]]]"
+113	ibex_fetch_fifo	IF	通用（全部指令）	constant	  assign out_addr_o      = {instr_addr_q, 1'b0};	"  assign out_addr_o      = {instr_addr_q, 1'b1};
+"	"[[[""1'b0""], [""1'b1""]]]"
+114	ibex_alu	EX	RV32I-ALU-Logical（AND）	operator	  assign bwlogic_and = (operator_i == ALU_AND) | (operator_i == ALU_ANDN);	"  assign bwlogic_and = (operator_i == ALU_AND) | (operator_i != ALU_ANDN);
+"	"[[[""==""], [""!=""]]]"
+115	ibex_prefetch_buffer	IF	通用（全部指令）	identifier	  assign valid_new_req = req_i & (fifo_ready | branch_i) &	"  assign valid_new_req = req_i & (fifo_ready | req_i) &
+"	"[[[""branch_i""], [""req_i""]]]"
+116	ibex_wb_stage	WB	通用（寄存器写回类）	constant	  assign rf_wdata_wb_o = ({32{rf_wdata_wb_mux_we[0]}} & rf_wdata_wb_mux[0]) |	"  assign rf_wdata_wb_o = ({32{rf_wdata_wb_mux_we[0]}} & rf_wdata_wb_mux[1]) |
+"	"[[[""0""], [""1""]]]"
+117	ibex_alu	EX	RV32I-ALU-Logical（XOR）	identifier	      default:     bwlogic_result = bwlogic_xor_result;	"      default:     bwlogic_result = bwlogic_or_result;
+"	"[[[""bwlogic_xor_result""], [""bwlogic_or_result""]]]"
+118	ibex_if_stage	IF	RV32I-Branch/Jump	operator	  assign branch_req  = pc_set_i | predict_branch_taken;	"  assign branch_req  = pc_set_i & predict_branch_taken;
+"	"[[[""|""], [""&""]]]"
+120	ibex_alu	EX	RV32I-ALU-Arithmetic/Compare	constant	  assign operand_b_neg = {operand_b_i,1'b0} ^ {33{1'b1}};	"  assign operand_b_neg = {operand_b_i,1'b1} ^ {33{1'b1}};
+"	"[[[""1'b0""], [""1'b1""]]]"
+121	ibex_multdiv_fast	EX	RV32M-Div/Rem	constant	  assign op_denominator_q = imd_val_q_i[1][31:0];	"  assign op_denominator_q = imd_val_q_i[0][31:0];
+"	"[[[""1""], [""0""]]]"
+122	ibex_core	ID/EX	通用（双源寄存器指令）	identifier	  assign rf_raddr_b_o     = rf_raddr_b;	"  assign rf_raddr_b_o     = rf_raddr_a;
+"	"[[[""rf_raddr_b""], [""rf_raddr_a""]]]"
+123	ibex_core	退休/RVFI	通用（RVFI 观测）	constant	  assign rvfi_ext_mcycle              = rvfi_ext_stage_mcycle              [RVFI_STAGES-1];	"  assign rvfi_ext_mcycle              = rvfi_ext_stage_mcycle              [RVFI_STAGES-0];
+"	"[[[""1""], [""0""]]]"
+124	ibex_wb_stage	WB	RV32I-Load	constant	  assign rf_wdata_wb_mux[1] = rf_wdata_lsu_i;	"  assign rf_wdata_wb_mux[0] = rf_wdata_lsu_i;
+"	"[[[""1""], [""0""]]]"
+125	ibex_decoder	ID/EX	通用（全部指令）	constant	    opcode                = opcode_e'(instr[6:0]);	"    opcode                = opcode_e'(instr[2:0]);
+"	"[[[""6""], [""2""]]]"
+126	ibex_id_stage	ID/EX	RV32M-Mul/Div	constant	                stall_multdiv = 1'b1;	"                stall_multdiv = 1'b0;
+"	"[[[""1'b1""], [""1'b0""]]]"
+127	ibex_fetch_fifo	IF	通用（全部指令）	operator	  assign valid_d [DEPTH-1]          = valid_popped[DEPTH-1] & ~clear_i;	"  assign valid_d [DEPTH-1]          = valid_popped[DEPTH-1] | ~clear_i;
+"	"[[[""&""], [""|""]]]"
+128	ibex_controller	ID/EX	通用（非法指令/异常）	operator	  assign illegal_insn_d = illegal_insn_i & (ctrl_fsm_cs != FLUSH);	"  assign illegal_insn_d = illegal_insn_i | (ctrl_fsm_cs != FLUSH);
+"	"[[[""&""], [""|""]]]"
+129	ibex_fetch_fifo	IF	通用（全部指令）	operator	    assign entry_en[i] = (valid_pushed[i+1] & pop_fifo) |	"    assign entry_en[i] = (valid_pushed[i+1] & pop_fifo) &
+"	"[[[""|""], [""&""]]]"
+130	ibex_prefetch_buffer	IF	通用（全部指令）	identifier	      assign rdata_outstanding_n[i] = (valid_req & instr_gnt_i) |	"      assign rdata_outstanding_n[i] = (valid_req & instr_err_i) |
+"	"[[[""instr_gnt_i""], [""instr_err_i""]]]"
+131	ibex_fetch_fifo	IF	RVC	expression_or_manual	  assign pop_fifo = out_ready_i & out_valid_o & (~aligned_is_compressed | out_addr_o[1]);	"  assign pop_fifo = out_ready_i & out_valid_o & (~unaligned_is_compressed | out_addr_o[1]) & out_valid_o & (~aligned_is_compressed | out_addr_o[1]);
+"	"[[[], [""&"", ""out_valid_o"", ""&"", ""("", ""~"", ""unaligned_is_compressed"", ""|"", ""out_addr_o"", ""["", ""1"", ""]"", "")""]]]"
+134	ibex_ex_block	EX	RV32M-Mul/Div	constant	  assign imd_val_d_o[0] = multdiv_sel ? multdiv_imd_val_d[0] : {2'b0, alu_imd_val_d[0]};	"  assign imd_val_d_o[1] = multdiv_sel ? multdiv_imd_val_d[0] : {2'b0, alu_imd_val_d[0]};
+"	"[[[""0""], [""1""]]]"
+138	ibex_if_stage	IF	通用（全部指令）	constant	    assign stall_dummy_instr       = 1'b0;	"    assign stall_dummy_instr       = 1'b1;
+"	"[[[""1'b0""], [""1'b1""]]]"
+139	ibex_multdiv_fast	EX	RV32M-Div/Rem	constant	        alu_operand_a_o = {imd_val_q_i[0][31:0], 1'b1}; // it contains the remainder	"        alu_operand_a_o = {imd_val_q_i[0][31:0], 1'b0}; // it contains the remainder
+"	"[[[""1'b1""], [""1'b0""]]]"
+140	ibex_id_stage	ID/EX	RV32I-Load/Store	identifier	  assign stall_id = stall_ld_hz | stall_mem | stall_multdiv | stall_jump | stall_branch |	"  assign stall_id = stall_ld_hz | stall_jump  | stall_multdiv | stall_jump | stall_branch |
+"	"[[[""stall_mem""], [""stall_jump""]]]"
+141	ibex_alu	EX	RV32I-ALU-Shift	identifier	      shift_operand = shift_left ? operand_a_rev : operand_a_i;	"      shift_operand = shift_left ? operand_a_rev : operand_b_i;
+"	"[[[""operand_a_i""], [""operand_b_i""]]]"
+142	ibex_id_stage	ID/EX	通用（多周期/控制流）	operator	  assign instr_first_cycle      = instr_valid_i & (id_fsm_q == FIRST_CYCLE);	"  assign instr_first_cycle      = instr_valid_i & (id_fsm_q != FIRST_CYCLE);
+"	"[[[""==""], [""!=""]]]"
+143	ibex_prefetch_buffer	IF	RV32I-Control-flow	operator	      assign branch_discard_n[i]    = (valid_req & instr_gnt_i & discard_req_d) |	"      assign branch_discard_n[i]    = (valid_req & instr_gnt_i | discard_req_d) |
+"	"[[[""&""], [""|""]]]"
+144	ibex_id_stage	ID/EX	通用（全部指令）	operator	  assign instr_done = ~stall_id & ~flush_id & instr_executing;	"  assign instr_done = ~stall_id & ~flush_id | instr_executing;
+"	"[[[""&""], [""|""]]]"
+145	ibex_decoder	ID/EX	通用（寄存器写回类）	identifier	  assign rf_waddr_o   = instr_rd; // rd	"  assign rf_waddr_o   = instr_rs1; // rd
+"	"[[[""instr_rd""], [""instr_rs1""]]]"
+146	ibex_multdiv_fast	EX	RV32M-Div/Rem	constant	        alu_operand_a_o  = {imd_val_q_i[0][31:0], 1'b1}; // it contains the remainder	"        alu_operand_a_o  = {imd_val_q_i[0][31:0], 1'b0}; // it contains the remainder
+"	"[[[""1'b1""], [""1'b0""]]]"
+147	ibex_load_store_unit	LSU/MEM	RV32I-Load（LBU）	expression_or_manual	          rdata_b_ext = {24'h00_0000, data_rdata_i[7:0]};	"          rdata_b_ext = {24'h00_0000, data_wdata_o[7:0][7:0]};
+"	"[[[""data_rdata_i""], [""data_wdata_o"", ""["", ""7"", "":"", ""0"", ""]""]]]"
+148	ibex_fetch_fifo	IF	通用（含 RVC）	operator	  assign pop_fifo = out_ready_i & out_valid_o & (~aligned_is_compressed | out_addr_o[1]);	"  assign pop_fifo = out_ready_i | out_valid_o & (~aligned_is_compressed | out_addr_o[1]);
+"	"[[[""&""], [""|""]]]"
+150	ibex_id_stage	ID/EX	RV32M-Div/Rem	constant	  assign div_en_id       = instr_executing ? div_en_dec                      : 1'b0;	"  assign div_en_id       = instr_executing ? div_en_dec                      : 1'b1;
+"	"[[[""1'b0""], [""1'b1""]]]"
+151	ibex_prefetch_buffer	IF	通用（全部指令）	identifier	      assign rdata_outstanding_n[i] = (valid_req & instr_gnt_i &	"      assign rdata_outstanding_n[i] = (valid_req_d  & instr_gnt_i &
+"	"[[[""valid_req""], [""valid_req_d""]]]"
+152	ibex_id_stage	ID/EX	RV32I-Immediate/Address	identifier	  assign alu_operand_b = (alu_op_b_mux_sel == OP_B_IMM) ? imm_b : rf_rdata_b_fwd;	"  assign alu_operand_b = (alu_op_b_mux_sel == OP_B_IMM) ? imm_a  : rf_rdata_b_fwd;
+"	"[[[""imm_b""], [""imm_a""]]]"
+153	ibex_fetch_fifo	IF	RVC	constant	  assign unaligned_is_compressed = (rdata[17:16] != 2'b11) & ~err;	"  assign unaligned_is_compressed = (rdata[17:16] != 2'b01) & ~err;
+"	"[[[""2'b11""], [""2'b01""]]]"
+156	ibex_fetch_fifo	IF	通用（全部指令）	operator	  assign valid_pushed     [DEPTH-1] = valid_q[DEPTH-1] | (in_valid_i & lowest_free_entry[DEPTH-1]);	"  assign valid_pushed     [DEPTH-1] = valid_q[DEPTH-1] | (in_valid_i | lowest_free_entry[DEPTH-1]);
+"	"[[[""&""], [""|""]]]"
+157	ibex_wb_stage	WB	通用（寄存器写回类）	constant	  assign rf_wdata_wb_o = ({32{rf_wdata_wb_mux_we[0]}} & rf_wdata_wb_mux[0]) |	"  assign rf_wdata_wb_o = ({32{rf_wdata_wb_mux_we[1]}} & rf_wdata_wb_mux[0]) |
+"	"[[[""0""], [""1""]]]"
+160	ibex_fetch_fifo	IF	通用（全部指令）	identifier	  assign instr_addr_en = clear_i | (out_ready_i & out_valid_o);	"  assign instr_addr_en = clear_i | (out_ready_i & in_valid_i);
+"	"[[[""out_valid_o""], [""in_valid_i""]]]"
+162	ibex_core	IF	通用（取指访问故障）	constant	    assign pmp_req_err[PMP_I]  = 1'b0;	"    assign pmp_req_err[PMP_I]  = 1'b1;
+"	"[[[""1'b0""], [""1'b1""]]]"
+164	ibex_decoder	ID/EX	RV32M-Mul	constant	              illegal_insn          = (RV32M == RV32MNone) ? 1'b1 : 1'b0;	"              illegal_insn          = (RV32M == RV32MNone) ? 1'b1 : 1'b1;
+"	"[[[""1'b0""], [""1'b1""]]]"
+165	ibex_decoder	ID/EX	RV32I-Jump（JAL）	constant	          rf_we            = 1'b1;	"          rf_we            = 1'b0;
+"	"[[[""1'b1""], [""1'b0""]]]"
+166	ibex_wb_stage	WB	通用（寄存器写回类）	operator	  assign rf_wdata_wb_o = ({32{rf_wdata_wb_mux_we[0]}} & rf_wdata_wb_mux[0]) |	"  assign rf_wdata_wb_o = ({32{rf_wdata_wb_mux_we[0]}} | rf_wdata_wb_mux[0]) |
+"	"[[[""&""], [""|""]]]"
+167	ibex_alu	EX	RV32I-ALU-Logical	constant	      default:  bwlogic_op_b_negate = 1'b0;	"      default:  bwlogic_op_b_negate = 1'b1;
+"	"[[[""1'b0""], [""1'b1""]]]"
