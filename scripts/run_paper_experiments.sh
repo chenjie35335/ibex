@@ -93,7 +93,7 @@ exec > >(tee -a "$DRIVER_LOG") 2>&1
 trap 'rc=$?; echo "[FAILED] line $LINENO, exit $rc. See driver log: $DRIVER_LOG"; exit "$rc"' ERR
 
 printf '[START] repository=%s\n[RESOURCES] cpus=%s jobs=%s\n[LOG] %s\n' "$ROOT" "$CPUS" "$JOBS" "$DRIVER_LOG"
-for tool in uv git make patch cargo verilator; do
+for tool in uv git make patch cargo verilator srec_cat; do
     if ! command -v "$tool" >/dev/null 2>&1; then
         echo "[ERROR] Missing $tool; activate/configure the server experiment environment first."
         exit 1

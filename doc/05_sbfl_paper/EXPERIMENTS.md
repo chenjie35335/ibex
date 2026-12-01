@@ -27,6 +27,8 @@ bash scripts/run_paper_experiments.sh --cpus 4 --jobs 2
 
 默认镜像名为 `ibex-paper:verilator-5.038`。默认输出：
 
+镜像包含 CoreMark 转换 VMEM 所需的 `srecord` 包（命令名为 `srec_cat`）。旧镜像若报找不到该命令，更新仓库后使用 `--rebuild-image` 重建；此依赖放在 Dockerfile 末尾，以复用已有工具链构建层。镜像 ID 变化后，使用新的 `--output` 目录，避免与旧实验清单冲突。
+
 - `logs/paper-docker/`：正式结果、CPU 表格和图表；
 - `logs/paper-docker-pilot/`：bug 0 的三次试跑；
 - `logs/paper-docker-driver/`：实验流程日志；

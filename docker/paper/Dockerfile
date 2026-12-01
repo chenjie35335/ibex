@@ -59,5 +59,10 @@ RUN test "$(uname -m)" = x86_64 \
 RUN chmod -R a+rX /opt \
     && printf 'Verilator=5.038\nSpike=%s\nRust=%s\nuv=%s\nToolchain=%s\n' \
       "$SPIKE_REF" "$RUST_VERSION" "$UV_VERSION" "$RISCV_TOOLCHAIN_VERSION" > /opt/paper-toolchain.txt
+# CoreMark's ELF/bin -> VMEM conversion uses srec_cat. Keep this late so adding
+# the missing package does not invalidate the expensive toolchain build layers.
+RUN apt-get update && apt-get install -y --no-install-recommends srecord \
+    && rm -rf /var/lib/apt/lists/* \
+    && command -v srec_cat
 WORKDIR /workspace
 CMD ["bash"]

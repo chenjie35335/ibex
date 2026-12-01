@@ -91,7 +91,7 @@ if args[0] == 'build':
         self.assertNotIn('scripts/run_paper_experiments.sh', run)
 
     def test_wrong_verilator_stops_container_pipeline(self):
-        for name in ['uv', 'cargo', 'verilator']:
+        for name in ['uv', 'cargo', 'verilator', 'srec_cat']:
             tool = self.bin / name
             tool.write_text('#!/bin/sh\necho Verilator 5.040\n')
             tool.chmod(0o755)
