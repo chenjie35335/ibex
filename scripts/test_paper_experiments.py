@@ -6,11 +6,58 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import paper_experiments as paper
 
 
 class ProtocolTests(unittest.TestCase):
+    def test_plan_json_round_trip_and_unstarted_refresh(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            bug = root / 'verify_dataset/0'
+            bug.mkdir(parents=True)
+            (bug / 'a.sv.diff').write_text('diff fixture\n')
+            source = root / 'scripts'
+            source.mkdir()
+            script = source / 'fixture.py'
+            script.write_text('version = 1\n')
+            args = argparse.Namespace(output=root / 'results', dataset=bug.parent,
+                                      case='0', group='timing', cpus=1, jobs=1, execute=False)
+            with patch.object(paper, 'ROOT', root), patch.object(paper.shutil, 'which', return_value=None):
+                with redirect_stdout(io.StringIO()):
+                    self.assertEqual(paper.run_suite(args), 0)
+                plan_path = args.output / 'plan.json'
+                initial = plan_path.read_bytes()
+                # Previously failed: JSON reads lists, while cases() returns tuples.
+                with redirect_stdout(io.StringIO()):
+                    self.assertEqual(paper.run_suite(args), 0)
+                self.assertEqual(plan_path.read_bytes(), initial)
+                self.assertEqual(json.loads(initial)['cases'], [['0', 'a.sv.diff']])
+                # An execute invocation must pass the comparison and reach input
+                # validation, without launching a simulator or changing affinity.
+                args.execute = True
+                with redirect_stdout(io.StringIO()), self.assertRaisesRegex(ValueError, 'build .*coremark.elf first'):
+                    paper.run_suite(args)
+                args.execute = False
+                script.write_text('version = 2\n')
+                output = io.StringIO()
+                with redirect_stdout(output):
+                    self.assertEqual(paper.run_suite(args), 0)
+                self.assertIn('Refreshing unstarted plan', output.getvalue())
+                updated = plan_path.read_bytes()
+                self.assertNotEqual(updated, initial)
+                # Once any run artifact exists, a source change must not be
+                # accepted and neither its plan nor evidence may be overwritten.
+                artifact = args.output / 'ProFL/repeat-1/command.json'
+                artifact.parent.mkdir(parents=True)
+                artifact.write_text('["started"]')
+                script.write_text('version = 3\n')
+                with self.assertRaisesRegex(ValueError, 'changed: .*source_hashes'):
+                    paper.run_suite(args)
+                self.assertEqual(plan_path.read_bytes(), updated)
+                self.assertEqual(artifact.read_text(), '["started"]')
+
     def test_default_and_ablation(self):
         points = {p['name']: p for p in paper.variants()}
         self.assertEqual(len(points), 30)

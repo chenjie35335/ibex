@@ -110,13 +110,27 @@ def run_suite(args):
                    verilator=subprocess.check_output(['verilator', '--version'], text=True).strip()
                    if shutil.which('verilator') else '')
     plan = dict(protocol=2, runtime=runtime, repeats=3, source_hashes=source_hashes,
-                dataset=str(args.dataset), cases=cases(args.dataset, args.case),
+                dataset=str(args.dataset),
+                cases=[list(case) for case in cases(args.dataset, args.case)],
                 points=selected, jobs=args.jobs, cpus=args.cpus, case=args.case)
     fingerprint = hashlib.sha256(json.dumps(plan, sort_keys=True).encode()).hexdigest()
     plan['fingerprint'] = fingerprint
     path = args.output / 'plan.json'
-    if path.exists() and json.loads(path.read_text()) != plan:
-        raise ValueError('output already has a different plan; use a fresh output directory')
+    if path.exists():
+        previous = json.loads(path.read_text())
+        if previous != plan:
+            changed = sorted(key for key in previous.keys() | plan.keys()
+                             if previous.get(key) != plan.get(key))
+            reason = ', '.join(changed)
+            # A failed plan->run validation can leave only plan.json. Replacing
+            # that unstarted plan cannot mix results from different protocols.
+            if set(args.output.iterdir()) == {path}:
+                print(f'[PLAN] Refreshing unstarted plan (changed: {reason})', flush=True)
+            else:
+                raise ValueError(
+                    f'output already has a different plan (changed: {reason}); '
+                    'existing run artifacts were preserved; use a fresh output directory'
+                )
     path.write_text(json.dumps(plan, indent=2) + '\n')
     for point in selected:
         for repeat in range(1, 4):

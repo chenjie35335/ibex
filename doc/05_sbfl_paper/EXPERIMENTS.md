@@ -58,6 +58,8 @@ bash scripts/run_paper_experiments.sh --plan-only
 
 已有完整案例目录会保留；导出新案例时请先移走旧目录或使用新的输出位置。没有三次均 Top-10 的案例时导出 bug 0 供诊断，不将其标为成功定位。运行会自动完成 aggregate、绘图及导出；后处理脚本也可以读取回传的 TSV 和日志独立使用。
 
+若在 `plan` 成功后紧接着执行 `run` 就报 `different plan`，旧脚本存在 cases 元组与 JSON 列表比较不一致的问题。更新 `scripts/paper_experiments.py` 即可，无须重建镜像；Docker 会直接读取挂载的脚本。修复后，只有 `plan.json` 且没有任何运行产物的目录可自动刷新清单；有运行产物时仍拒绝协议变化，并打印具体变化字段。
+
 ## 实验定义
 
 | 配置 | 参数或模式 |
